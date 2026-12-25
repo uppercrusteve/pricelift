@@ -30,9 +30,16 @@ class PriceLiftTest(unittest.TestCase):
         b = arm(1000, 100, 10.0, 0.3, 0.1)
         self.assertAlmostEqual(b.net_per_buyer, 6.3)
         self.assertAlmostEqual(b.nrpu, 0.63)
-        for kwargs in ({"users": 1, "buyers": 0}, {"users": 10, "buyers": 11}, {"users": 10, "buyers": 1, "price": 0},
-                       {"users": 10, "buyers": 1, "fee": 1.0}, {"users": 10, "buyers": 1, "fee": -0.1},
-                       {"users": 10, "buyers": 1, "refund": 1.0}, {"users": True, "buyers": 1}, {"users": 10, "buyers": -1}):
+        for kwargs in (
+            {"users": 1, "buyers": 0},
+            {"users": 10, "buyers": 11},
+            {"users": 10, "buyers": 1, "price": 0},
+            {"users": 10, "buyers": 1, "fee": 1.0},
+            {"users": 10, "buyers": 1, "fee": -0.1},
+            {"users": 10, "buyers": 1, "refund": 1.0},
+            {"users": True, "buyers": 1},
+            {"users": 10, "buyers": -1},
+        ):
             with self.assertRaises(pl.InputError, msg=kwargs):
                 arm(**kwargs)
 
@@ -47,7 +54,9 @@ class PriceLiftTest(unittest.TestCase):
         self.assertAlmostEqual(old.nrpu, exp_old, places=9)
         self.assertAlmostEqual(new.nrpu, exp_new, places=9)
         self.assertAlmostEqual(c["nrpu_diff"], exp_new - exp_old, places=9)
-        self.assertAlmostEqual(c["nrpu_rel_diff"], (exp_new - exp_old) / exp_old, places=9)
+        self.assertAlmostEqual(
+            c["nrpu_rel_diff"], (exp_new - exp_old) / exp_old, places=9
+        )
         self.assertLess(c["ci_low"], 0.0)
         self.assertGreater(c["ci_high"], 0.0)
         self.assertAlmostEqual(c["ci_low"], -0.0129, places=4)
@@ -55,7 +64,9 @@ class PriceLiftTest(unittest.TestCase):
         self.assertAlmostEqual(c["p_value"], 0.1017, places=4)
         self.assertLess(c["conversion_diff"], 0)
         self.assertEqual(r["next"]["required_users_per_arm"], 9602)
-        self.assertAlmostEqual(r["next"]["target_relative_lift"], (exp_new - exp_old) / exp_old, places=9)
+        self.assertAlmostEqual(
+            r["next"]["target_relative_lift"], (exp_new - exp_old) / exp_old, places=9
+        )
         text = pl.format_test(r)
         self.assertIn("HOLD", text)
         self.assertIn("NRPU", text)
@@ -83,7 +94,10 @@ class PriceLiftTest(unittest.TestCase):
         sig2 = pl.test_arms(arm(1000, 100), arm(1000, 160), min_users=5000)
         self.assertEqual(sig2["decision"], "HOLD")
         self.assertIn("样本过小", sig2["reason"])
-        self.assertEqual(pl.test_arms(arm(1000, 100), arm(1000, 160), min_users=1000)["decision"], "SHIP")
+        self.assertEqual(
+            pl.test_arms(arm(1000, 100), arm(1000, 160), min_users=1000)["decision"],
+            "SHIP",
+        )
 
     def test_equal_arms_and_zero_buyers(self):
         eq = pl.test_arms(arm(500, 50), arm(500, 50))
@@ -105,17 +119,29 @@ class PriceLiftTest(unittest.TestCase):
         self.assertEqual(r["decision"], "HOLD")
         self.assertLess(new.conversion, old.conversion)
         # 同样价格下只改退款比例也会直接压低 NRPU
-        self.assertLess(arm(100, 10, 10, 0.1, 0.5).nrpu, arm(100, 10, 10, 0.1, 0.0).nrpu)
+        self.assertLess(
+            arm(100, 10, 10, 0.1, 0.5).nrpu, arm(100, 10, 10, 0.1, 0.0).nrpu
+        )
 
     def test_alpha_and_parameter_validation(self):
         olds = arm(1000, 100)
         news = arm(1000, 160)
-        c = {a: pl.test_arms(olds, news, alpha=a)["comparison"] for a in (0.05, 0.1, 0.01)}
+        c = {
+            a: pl.test_arms(olds, news, alpha=a)["comparison"]
+            for a in (0.05, 0.1, 0.01)
+        }
         width = lambda d: d["ci_high"] - d["ci_low"]
         self.assertGreater(width(c[0.01]), width(c[0.05]))
         self.assertGreater(width(c[0.05]), width(c[0.1]))
         self.assertAlmostEqual(c[0.05]["ci_high"], 0.8044, places=3)
-        for kwargs in ({"alpha": 0}, {"alpha": 1}, {"min_users": 1}, {"mde_rel": -0.1}, {"power": 0.0}, {"power": 1.0}):
+        for kwargs in (
+            {"alpha": 0},
+            {"alpha": 1},
+            {"min_users": 1},
+            {"mde_rel": -0.1},
+            {"power": 0.0},
+            {"power": 1.0},
+        ):
             with self.assertRaises(pl.InputError, msg=kwargs):
                 pl.test_arms(olds, news, **kwargs)
 
@@ -124,7 +150,9 @@ class PriceLiftTest(unittest.TestCase):
         self.assertAlmostEqual(r["old_net_per_buyer"], 5.9415, places=6)
         self.assertAlmostEqual(r["new_net_per_buyer"], 7.6415, places=6)
         self.assertAlmostEqual(r["breakeven_conversion"], 0.062202, places=5)
-        self.assertAlmostEqual(r["breakeven_conversion"] * r["new_net_per_buyer"], r["old_nrpu"], places=8)
+        self.assertAlmostEqual(
+            r["breakeven_conversion"] * r["new_net_per_buyer"], r["old_nrpu"], places=8
+        )
         self.assertAlmostEqual(r["max_abs_conversion_drop"], 0.0177976, places=5)
         self.assertAlmostEqual(r["max_rel_conversion_drop"], 0.222469, places=4)
         self.assertTrue(r["feasible"])
@@ -149,8 +177,17 @@ class PriceLiftTest(unittest.TestCase):
         r = pl.breakeven(10, 12, 0.1, 0.1, 0.2, 0.05, 0.1)
         self.assertAlmostEqual(r["old_net_per_buyer"], 10 * 0.9 * 0.95)
         self.assertAlmostEqual(r["new_net_per_buyer"], 12 * 0.8 * 0.9)
-        self.assertAlmostEqual(r["old_nrpu"], r["breakeven_conversion"] * r["new_net_per_buyer"], places=9)
-        for args in ((0, 10, 0.1), (10, 0, 0.1), (10, 12, 0), (10, 12, 1.1), (10, 12, 0.1, 1.0), (10, 12, 0.1, 0.0, 0.0, 1.0)):
+        self.assertAlmostEqual(
+            r["old_nrpu"], r["breakeven_conversion"] * r["new_net_per_buyer"], places=9
+        )
+        for args in (
+            (0, 10, 0.1),
+            (10, 0, 0.1),
+            (10, 12, 0),
+            (10, 12, 1.1),
+            (10, 12, 0.1, 1.0),
+            (10, 12, 0.1, 0.0, 0.0, 1.0),
+        ):
             with self.assertRaises(pl.InputError, msg=args):
                 pl.breakeven(*args)
 
@@ -162,24 +199,63 @@ class PriceLiftTest(unittest.TestCase):
         self.assertAlmostEqual(r["baseline_nrpu"], 0.61132, places=5)
         self.assertAlmostEqual(r["absolute_nrpu_lift"], 0.061132, places=5)
         bigger_mde = pl.sample_plan(0.08, 8.99, 0.15, 0.0, 0.15, 0.05, 0.8)
-        self.assertLess(bigger_mde["required_users_per_arm"], r["required_users_per_arm"])
+        self.assertLess(
+            bigger_mde["required_users_per_arm"], r["required_users_per_arm"]
+        )
         higher_power = pl.sample_plan(0.08, 8.99, 0.15, 0.0, 0.10, 0.05, 0.9)
-        self.assertGreater(higher_power["required_users_per_arm"], r["required_users_per_arm"])
+        self.assertGreater(
+            higher_power["required_users_per_arm"], r["required_users_per_arm"]
+        )
         looser_alpha = pl.sample_plan(0.08, 8.99, 0.15, 0.0, 0.10, 0.10, 0.8)
-        self.assertLess(looser_alpha["required_users_per_arm"], r["required_users_per_arm"])
+        self.assertLess(
+            looser_alpha["required_users_per_arm"], r["required_users_per_arm"]
+        )
         self.assertIn("18,053", pl.format_sample(r))
 
     def test_sample_plan_validation(self):
-        for kwargs in ({"baseline_conv": 0}, {"baseline_conv": 1}, {"baseline_conv": -0.1}, {"price": 0}, {"mde_rel": 0}, {"mde_rel": -1},
-                       {"fee": 1}, {"refund": 1}, {"alpha": 0}, {"power": 1}):
-            base = {"baseline_conv": 0.08, "price": 9.99, "fee": 0.15, "refund": 0.0, "mde_rel": 0.1, "alpha": 0.05, "power": 0.8}
+        for kwargs in (
+            {"baseline_conv": 0},
+            {"baseline_conv": 1},
+            {"baseline_conv": -0.1},
+            {"price": 0},
+            {"mde_rel": 0},
+            {"mde_rel": -1},
+            {"fee": 1},
+            {"refund": 1},
+            {"alpha": 0},
+            {"power": 1},
+        ):
+            base = {
+                "baseline_conv": 0.08,
+                "price": 9.99,
+                "fee": 0.15,
+                "refund": 0.0,
+                "mde_rel": 0.1,
+                "alpha": 0.05,
+                "power": 0.8,
+            }
             base.update(kwargs)
             with self.assertRaises(pl.InputError, msg=kwargs):
                 pl.required_users_per_arm(**base)
 
     def test_cli_test_json_human_and_currency(self):
-        argv = ["test", "--old-users", "4000", "--old-buyers", "320", "--old-price", "6.99",
-                "--new-users", "4100", "--new-buyers", "290", "--new-price", "8.99", "--fee", "0.15"]
+        argv = [
+            "test",
+            "--old-users",
+            "4000",
+            "--old-buyers",
+            "320",
+            "--old-price",
+            "6.99",
+            "--new-users",
+            "4100",
+            "--new-buyers",
+            "290",
+            "--new-price",
+            "8.99",
+            "--fee",
+            "0.15",
+        ]
         code, out, err = run_cli(argv + ["--json"])
         self.assertEqual(code, 0, err)
         data = json.loads(out)
@@ -189,7 +265,10 @@ class PriceLiftTest(unittest.TestCase):
         self.assertEqual(data["old"]["users"], 4000)
         self.assertEqual(data["thresholds"]["min_users_per_arm"], 100)
         self.assertTrue(data["assumptions"])
-        self.assertEqual(json.dumps(data, sort_keys=True), json.dumps(json.loads(run_cli(argv + ["--json"])[1]), sort_keys=True))
+        self.assertEqual(
+            json.dumps(data, sort_keys=True),
+            json.dumps(json.loads(run_cli(argv + ["--json"])[1]), sort_keys=True),
+        )
         code2, human, _ = run_cli(argv + ["--currency", "€"])
         self.assertEqual(code2, 0)
         self.assertIn("HOLD", human)
@@ -197,19 +276,66 @@ class PriceLiftTest(unittest.TestCase):
         self.assertIn("边界:", human)
 
     def test_cli_breakeven_sample_and_overrides(self):
-        code, out, _ = run_cli(["breakeven", "--old-price", "6.99", "--new-price", "8.99", "--old-conv", "0.08", "--fee", "0.15", "--json"])
+        code, out, _ = run_cli(
+            [
+                "breakeven",
+                "--old-price",
+                "6.99",
+                "--new-price",
+                "8.99",
+                "--old-conv",
+                "0.08",
+                "--fee",
+                "0.15",
+                "--json",
+            ]
+        )
         self.assertEqual(code, 0)
         b = json.loads(out)
         self.assertEqual(b["command"], "breakeven")
         self.assertAlmostEqual(b["breakeven_conversion"], 0.062202, places=5)
-        code, out, _ = run_cli(["sample", "--conv", "0.08", "--price", "8.99", "--fee", "0.15", "--mde-rel", "0.10", "--json"])
+        code, out, _ = run_cli(
+            [
+                "sample",
+                "--conv",
+                "0.08",
+                "--price",
+                "8.99",
+                "--fee",
+                "0.15",
+                "--mde-rel",
+                "0.10",
+                "--json",
+            ]
+        )
         self.assertEqual(code, 0)
         s = json.loads(out)
         self.assertEqual(s["required_users_per_arm"], 18053)
         # 每臂单独的 fee/refund 覆盖 --fee/--refund；默认 min-users=100 仍允许 ship
-        code, out, _ = run_cli(["test", "--old-users", "1000", "--old-buyers", "100", "--old-price", "10",
-                                "--new-users", "1000", "--new-buyers", "160", "--new-price", "10",
-                                "--fee", "0.5", "--old-fee", "0.1", "--new-fee", "0.1", "--json"])
+        code, out, _ = run_cli(
+            [
+                "test",
+                "--old-users",
+                "1000",
+                "--old-buyers",
+                "100",
+                "--old-price",
+                "10",
+                "--new-users",
+                "1000",
+                "--new-buyers",
+                "160",
+                "--new-price",
+                "10",
+                "--fee",
+                "0.5",
+                "--old-fee",
+                "0.1",
+                "--new-fee",
+                "0.1",
+                "--json",
+            ]
+        )
         self.assertEqual(code, 0)
         d = json.loads(out)
         self.assertEqual(d["decision"], "SHIP")
@@ -218,11 +344,64 @@ class PriceLiftTest(unittest.TestCase):
 
     def test_cli_invalid_inputs_return_2(self):
         cases = [
-            ["test", "--old-users", "10", "--old-buyers", "11", "--old-price", "10", "--new-users", "10", "--new-buyers", "1", "--new-price", "10"],
-            ["test", "--old-users", "10", "--old-buyers", "1", "--old-price", "-1", "--new-users", "10", "--new-buyers", "1", "--new-price", "10"],
-            ["breakeven", "--old-price", "10", "--new-price", "12", "--old-conv", "0", "--json"],
+            [
+                "test",
+                "--old-users",
+                "10",
+                "--old-buyers",
+                "11",
+                "--old-price",
+                "10",
+                "--new-users",
+                "10",
+                "--new-buyers",
+                "1",
+                "--new-price",
+                "10",
+            ],
+            [
+                "test",
+                "--old-users",
+                "10",
+                "--old-buyers",
+                "1",
+                "--old-price",
+                "-1",
+                "--new-users",
+                "10",
+                "--new-buyers",
+                "1",
+                "--new-price",
+                "10",
+            ],
+            [
+                "breakeven",
+                "--old-price",
+                "10",
+                "--new-price",
+                "12",
+                "--old-conv",
+                "0",
+                "--json",
+            ],
             ["sample", "--conv", "0.08", "--price", "10", "--mde-rel", "0", "--json"],
-            ["test", "--old-users", "100", "--old-buyers", "10", "--old-price", "10", "--new-users", "100", "--new-buyers", "10", "--new-price", "10", "--min-users", "1"],
+            [
+                "test",
+                "--old-users",
+                "100",
+                "--old-buyers",
+                "10",
+                "--old-price",
+                "10",
+                "--new-users",
+                "100",
+                "--new-buyers",
+                "10",
+                "--new-price",
+                "10",
+                "--min-users",
+                "1",
+            ],
         ]
         for argv in cases:
             code, out, err = run_cli(argv)

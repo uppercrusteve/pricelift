@@ -8,6 +8,7 @@
 
 纯标准库、不调用模型、不联网。只做给定假设下的算术，不预测市场，也不替代真实实验与业务判断。
 """
+
 from __future__ import annotations
 
 import argparse
@@ -57,7 +58,9 @@ class ArmMetrics:
         return c * (1.0 - c) * net * net / (self.users - 1)
 
 
-def _check_fractions(alpha: float, power: float, fee: float, refund: float, label: str = ""):
+def _check_fractions(
+    alpha: float, power: float, fee: float, refund: float, label: str = ""
+):
     if not (0.0 < alpha < 1.0):
         raise InputError("alpha 必须在 (0, 1) 内")
     if not (0.0 < power < 1.0):
@@ -70,8 +73,14 @@ def _check_fractions(alpha: float, power: float, fee: float, refund: float, labe
         raise InputError("fee 与 refund 组合后净收入必须为正")
 
 
-def make_arm(users: int, buyers: int, price: float, fee: float, refund: float, label: str = "") -> ArmMetrics:
-    if isinstance(users, bool) or isinstance(buyers, bool) or not isinstance(users, int):
+def make_arm(
+    users: int, buyers: int, price: float, fee: float, refund: float, label: str = ""
+) -> ArmMetrics:
+    if (
+        isinstance(users, bool)
+        or isinstance(buyers, bool)
+        or not isinstance(users, int)
+    ):
         raise InputError(f"{label}users 必须是正整数")
     if not isinstance(buyers, int):
         raise InputError(f"{label}buyers 必须是非负整数")
@@ -85,8 +94,15 @@ def make_arm(users: int, buyers: int, price: float, fee: float, refund: float, l
     return ArmMetrics(users, buyers, price, fee, refund)
 
 
-def test_arms(old: ArmMetrics, new: ArmMetrics, alpha: float = 0.05, min_users: int = 100,
-              mde_rel: float = 0.10, power: float = 0.8, currency: str = "$") -> dict:
+def test_arms(
+    old: ArmMetrics,
+    new: ArmMetrics,
+    alpha: float = 0.05,
+    min_users: int = 100,
+    mde_rel: float = 0.10,
+    power: float = 0.8,
+    currency: str = "$",
+) -> dict:
     """比较两组 NRPU。返回决策、差值、置信区间、p 值与下一步所需样本量。"""
     _check_fractions(alpha, power, 0.0, 0.0)
     if min_users < 2:
@@ -112,7 +128,9 @@ def test_arms(old: ArmMetrics, new: ArmMetrics, alpha: float = 0.05, min_users: 
     small_sample = old.users < min_users or new.users < min_users
     if small_sample:
         decision = "HOLD"
-        reason = f"样本过小：每组需至少 {min_users} 用户（old={old.users}, new={new.users}）"
+        reason = (
+            f"样本过小：每组需至少 {min_users} 用户（old={old.users}, new={new.users}）"
+        )
     elif delta > 0 and lo > 0:
         decision = "SHIP"
         reason = f"新方案 NRPU 更高，且 {1 - alpha:.0%} 置信区间下限 > 0"
@@ -128,34 +146,70 @@ def test_arms(old: ArmMetrics, new: ArmMetrics, alpha: float = 0.05, min_users: 
     next_users = None
     if target_rel and target_rel > 0 and old.nrpu > 0:
         try:
-            next_users = required_users_per_arm(old.conversion, old.price, old.fee, old.refund,
-                                                target_rel, alpha, power)
+            next_users = required_users_per_arm(
+                old.conversion, old.price, old.fee, old.refund, target_rel, alpha, power
+            )
         except InputError:
             next_users = None
     return {
-        "tool": "pricelift", "version": __version__, "command": "test",
-        "decision": decision, "reason": reason, "currency": currency,
-        "thresholds": {"alpha": alpha, "confidence": 1 - alpha, "min_users_per_arm": min_users,
-                       "planning_mde_rel": mde_rel, "planning_power": power},
-        "old": _arm_dict(old), "new": _arm_dict(new),
-        "comparison": {
-            "nrpu_diff": delta, "nrpu_rel_diff": rel_delta,
-            "ci_low": lo, "ci_high": hi, "z_critical": zc, "standard_error": se, "p_value": pval,
-            "conversion_diff": conv_diff, "conversion_p_value": conv_p,
+        "tool": "pricelift",
+        "version": __version__,
+        "command": "test",
+        "decision": decision,
+        "reason": reason,
+        "currency": currency,
+        "thresholds": {
+            "alpha": alpha,
+            "confidence": 1 - alpha,
+            "min_users_per_arm": min_users,
+            "planning_mde_rel": mde_rel,
+            "planning_power": power,
         },
-        "next": {"target_relative_lift": target_rel, "required_users_per_arm": next_users},
+        "old": _arm_dict(old),
+        "new": _arm_dict(new),
+        "comparison": {
+            "nrpu_diff": delta,
+            "nrpu_rel_diff": rel_delta,
+            "ci_low": lo,
+            "ci_high": hi,
+            "z_critical": zc,
+            "standard_error": se,
+            "p_value": pval,
+            "conversion_diff": conv_diff,
+            "conversion_p_value": conv_p,
+        },
+        "next": {
+            "target_relative_lift": target_rel,
+            "required_users_per_arm": next_users,
+        },
         "assumptions": ASSUMPTIONS,
     }
 
 
 def _arm_dict(a: ArmMetrics) -> dict:
-    return {"users": a.users, "buyers": a.buyers, "price": a.price, "fee": a.fee, "refund": a.refund,
-            "conversion": a.conversion, "net_per_buyer": a.net_per_buyer, "nrpu": a.nrpu,
-            "variance_of_mean": a.var_mean}
+    return {
+        "users": a.users,
+        "buyers": a.buyers,
+        "price": a.price,
+        "fee": a.fee,
+        "refund": a.refund,
+        "conversion": a.conversion,
+        "net_per_buyer": a.net_per_buyer,
+        "nrpu": a.nrpu,
+        "variance_of_mean": a.var_mean,
+    }
 
 
-def breakeven(old_price: float, new_price: float, old_conv: float, old_fee: float = 0.0,
-              new_fee: float = 0.0, old_refund: float = 0.0, new_refund: float = 0.0, currency: str = "$") -> dict:
+def breakeven(
+    old_price: float,
+    new_price: float,
+    old_conv: float,
+    old_fee: float = 0.0,
+    new_fee: float = 0.0,
+    old_refund: float = 0.0,
+    new_refund: float = 0.0,
+    currency: str = "$",
+) -> dict:
     """新价格下，保持与旧方案相同 NRPU 所需的转化率与最大可丢转化。"""
     if not all(math.isfinite(x) and x > 0 for x in (old_price, new_price)):
         raise InputError("old-price 与 new-price 必须为正数")
@@ -170,22 +224,46 @@ def breakeven(old_price: float, new_price: float, old_conv: float, old_fee: floa
     drop_abs = old_conv - be_conv
     drop_rel = drop_abs / old_conv
     return {
-        "tool": "pricelift", "version": __version__, "command": "breakeven", "currency": currency,
-        "inputs": {"old_price": old_price, "new_price": new_price, "old_conv": old_conv,
-                   "old_fee": old_fee, "new_fee": new_fee, "old_refund": old_refund, "new_refund": new_refund},
-        "old_net_per_buyer": old_net, "new_net_per_buyer": new_net, "old_nrpu": nrpu_old,
-        "breakeven_conversion": be_conv, "max_abs_conversion_drop": drop_abs,
+        "tool": "pricelift",
+        "version": __version__,
+        "command": "breakeven",
+        "currency": currency,
+        "inputs": {
+            "old_price": old_price,
+            "new_price": new_price,
+            "old_conv": old_conv,
+            "old_fee": old_fee,
+            "new_fee": new_fee,
+            "old_refund": old_refund,
+            "new_refund": new_refund,
+        },
+        "old_net_per_buyer": old_net,
+        "new_net_per_buyer": new_net,
+        "old_nrpu": nrpu_old,
+        "breakeven_conversion": be_conv,
+        "max_abs_conversion_drop": drop_abs,
         "max_rel_conversion_drop": drop_rel,
         "feasible": 0.0 < be_conv <= 1.0,
-        "note": ("新价格更高：转化率只要不低于保本转化率就不亏" if new_price > old_price else
-                 "新价格不高于旧价：保本转化率高于旧转化率，需确认可达到" if be_conv <= 1 else
-                 "新净单价过低，即使 100% 转化也追不上旧 NRPU"),
+        "note": (
+            "新价格更高：转化率只要不低于保本转化率就不亏"
+            if new_price > old_price
+            else "新价格不高于旧价：保本转化率高于旧转化率，需确认可达到"
+            if be_conv <= 1
+            else "新净单价过低，即使 100% 转化也追不上旧 NRPU"
+        ),
         "assumptions": ASSUMPTIONS,
     }
 
 
-def required_users_per_arm(baseline_conv: float, price: float, fee: float, refund: float,
-                           mde_rel: float, alpha: float = 0.05, power: float = 0.8) -> int:
+def required_users_per_arm(
+    baseline_conv: float,
+    price: float,
+    fee: float,
+    refund: float,
+    mde_rel: float,
+    alpha: float = 0.05,
+    power: float = 0.8,
+) -> int:
     """两样本均值（NRPU）双侧检验的正态近似每组样本量。"""
     if not (0.0 < baseline_conv < 1.0):
         raise InputError("conv 必须在 (0, 1) 内")
@@ -198,21 +276,42 @@ def required_users_per_arm(baseline_conv: float, price: float, fee: float, refun
     mu = baseline_conv * net
     var = baseline_conv * (1 - baseline_conv) * net * net
     delta = mde_rel * mu
-    n = 2.0 * (Z.inv_cdf(1 - alpha / 2.0) + Z.inv_cdf(power)) ** 2 * var / (delta ** 2)
+    n = 2.0 * (Z.inv_cdf(1 - alpha / 2.0) + Z.inv_cdf(power)) ** 2 * var / (delta**2)
     return max(2, int(math.ceil(n)))
 
 
-def sample_plan(conv: float, price: float, fee: float = 0.0, refund: float = 0.0,
-                mde_rel: float = 0.10, alpha: float = 0.05, power: float = 0.8, currency: str = "$") -> dict:
+def sample_plan(
+    conv: float,
+    price: float,
+    fee: float = 0.0,
+    refund: float = 0.0,
+    mde_rel: float = 0.10,
+    alpha: float = 0.05,
+    power: float = 0.8,
+    currency: str = "$",
+) -> dict:
     n = required_users_per_arm(conv, price, fee, refund, mde_rel, alpha, power)
     net = price * (1 - fee) * (1 - refund)
     return {
-        "tool": "pricelift", "version": __version__, "command": "sample", "currency": currency,
-        "inputs": {"conv": conv, "price": price, "fee": fee, "refund": refund,
-                   "mde_rel": mde_rel, "alpha": alpha, "power": power},
-        "baseline_net_per_buyer": net, "baseline_nrpu": conv * net,
-        "relative_lift": mde_rel, "absolute_nrpu_lift": mde_rel * conv * net,
-        "required_users_per_arm": n, "required_total_users": 2 * n,
+        "tool": "pricelift",
+        "version": __version__,
+        "command": "sample",
+        "currency": currency,
+        "inputs": {
+            "conv": conv,
+            "price": price,
+            "fee": fee,
+            "refund": refund,
+            "mde_rel": mde_rel,
+            "alpha": alpha,
+            "power": power,
+        },
+        "baseline_net_per_buyer": net,
+        "baseline_nrpu": conv * net,
+        "relative_lift": mde_rel,
+        "absolute_nrpu_lift": mde_rel * conv * net,
+        "required_users_per_arm": n,
+        "required_total_users": 2 * n,
         "assumptions": ASSUMPTIONS,
     }
 
@@ -235,46 +334,76 @@ def format_test(r: dict) -> str:
     ]
     nxt = r["next"]
     if nxt["required_users_per_arm"]:
-        lines.append(f"下一步: 若要检出 {_pct(nxt['target_relative_lift'])} 的相对 NRPU 提升，每组约需 {nxt['required_users_per_arm']:,} 用户（当前 {a['users']:,}/{b['users']:,}）。")
+        lines.append(
+            f"下一步: 若要检出 {_pct(nxt['target_relative_lift'])} 的相对 NRPU 提升，每组约需 {nxt['required_users_per_arm']:,} 用户（当前 {a['users']:,}/{b['users']:,}）。"
+        )
     lines.append("边界: " + ASSUMPTIONS[1] + "；" + ASSUMPTIONS[2] + "。")
     return "\n".join(lines)
 
 
 def format_breakeven(r: dict) -> str:
     cur = r["currency"]
-    return "\n".join([
-        f"pricelift · 涨价保本线 | {r['note']}",
-        f"旧净单价 {cur}{r['old_net_per_buyer']:.4f}，旧 NRPU {cur}{r['old_nrpu']:.4f}；新净单价 {cur}{r['new_net_per_buyer']:.4f}",
-        f"保本所需新转化率: {_pct(r['breakeven_conversion'])} | 最多可丢转化: 绝对 {_pct(r['max_abs_conversion_drop'])} / 相对 {_pct(r['max_rel_conversion_drop'])}",
-        f"可行（0 < 保本转化率 <= 100%）: {'是' if r['feasible'] else '否'}",
-        "边界: 只比较同一 NRPU 口径；不含税费、固定手续费、复购、长期留存与品牌影响。",
-    ])
+    return "\n".join(
+        [
+            f"pricelift · 涨价保本线 | {r['note']}",
+            f"旧净单价 {cur}{r['old_net_per_buyer']:.4f}，旧 NRPU {cur}{r['old_nrpu']:.4f}；新净单价 {cur}{r['new_net_per_buyer']:.4f}",
+            f"保本所需新转化率: {_pct(r['breakeven_conversion'])} | 最多可丢转化: 绝对 {_pct(r['max_abs_conversion_drop'])} / 相对 {_pct(r['max_rel_conversion_drop'])}",
+            f"可行（0 < 保本转化率 <= 100%）: {'是' if r['feasible'] else '否'}",
+            "边界: 只比较同一 NRPU 口径；不含税费、固定手续费、复购、长期留存与品牌影响。",
+        ]
+    )
 
 
 def format_sample(r: dict) -> str:
     cur = r["currency"]
-    return "\n".join([
-        "pricelift · 样本量规划（正态近似，每组）",
-        f"基线: 转化 {_pct(r['inputs']['conv'])}，净单价 {cur}{r['baseline_net_per_buyer']:.4f}，NRPU {cur}{r['baseline_nrpu']:.4f}",
-        f"检出目标: 相对 NRPU 提升 {_pct(r['relative_lift'])}（绝对 {cur}{r['absolute_nrpu_lift']:.4f}），alpha={r['inputs']['alpha']:g}，power={r['inputs']['power']:g}",
-        f"每组至少 {r['required_users_per_arm']:,} 用户，总计 {r['required_total_users']:,} 用户（两组等分）",
-        "边界: 正态近似；未做序贯/多重比较校正；真实实验请按平台口径并预留数据质量损耗。",
-    ])
+    return "\n".join(
+        [
+            "pricelift · 样本量规划（正态近似，每组）",
+            f"基线: 转化 {_pct(r['inputs']['conv'])}，净单价 {cur}{r['baseline_net_per_buyer']:.4f}，NRPU {cur}{r['baseline_nrpu']:.4f}",
+            f"检出目标: 相对 NRPU 提升 {_pct(r['relative_lift'])}（绝对 {cur}{r['absolute_nrpu_lift']:.4f}），alpha={r['inputs']['alpha']:g}，power={r['inputs']['power']:g}",
+            f"每组至少 {r['required_users_per_arm']:,} 用户，总计 {r['required_total_users']:,} 用户（两组等分）",
+            "边界: 正态近似；未做序贯/多重比较校正；真实实验请按平台口径并预留数据质量损耗。",
+        ]
+    )
 
 
 def _add_fee_args(p, old_new: bool = True):
-    p.add_argument("--fee", type=float, default=0.0, help="买卖双方共用的平台/支付费率比例（如 0.15=15%）")
+    p.add_argument(
+        "--fee",
+        type=float,
+        default=0.0,
+        help="买卖双方共用的平台/支付费率比例（如 0.15=15%）",
+    )
     if old_new:
-        p.add_argument("--old-fee", type=float, default=None, help="旧方案费率（覆盖 --fee）")
-        p.add_argument("--new-fee", type=float, default=None, help="新方案费率（覆盖 --fee）")
-    p.add_argument("--refund", type=float, default=0.0, help="共用的买家退款比例（如 0.03=3%）")
+        p.add_argument(
+            "--old-fee", type=float, default=None, help="旧方案费率（覆盖 --fee）"
+        )
+        p.add_argument(
+            "--new-fee", type=float, default=None, help="新方案费率（覆盖 --fee）"
+        )
+    p.add_argument(
+        "--refund", type=float, default=0.0, help="共用的买家退款比例（如 0.03=3%）"
+    )
     if old_new:
-        p.add_argument("--old-refund", type=float, default=None, help="旧方案退款比例（覆盖 --refund）")
-        p.add_argument("--new-refund", type=float, default=None, help="新方案退款比例（覆盖 --refund）")
+        p.add_argument(
+            "--old-refund",
+            type=float,
+            default=None,
+            help="旧方案退款比例（覆盖 --refund）",
+        )
+        p.add_argument(
+            "--new-refund",
+            type=float,
+            default=None,
+            help="新方案退款比例（覆盖 --refund）",
+        )
 
 
 def build_parser():
-    p = argparse.ArgumentParser(prog="pricelift", description="订阅付费墙/涨价的确定性离线决策算术：A/B 净收入检验、涨价保本线、样本量规划。")
+    p = argparse.ArgumentParser(
+        prog="pricelift",
+        description="订阅付费墙/涨价的确定性离线决策算术：A/B 净收入检验、涨价保本线、样本量规划。",
+    )
     p.add_argument("--version", action="version", version=f"pricelift {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
     t = sub.add_parser("test", help="比较两组随机分流的 NRPU，给出 SHIP/HOLD/ROLLBACK")
@@ -285,16 +414,35 @@ def build_parser():
     t.add_argument("--new-buyers", type=int, required=True)
     t.add_argument("--new-price", type=float, required=True)
     _add_fee_args(t)
-    t.add_argument("--alpha", type=float, default=0.05, help="显著性水平（默认 0.05，双侧）")
-    t.add_argument("--min-users", type=int, default=100, help="每组最少用户数；不足则强制 HOLD（默认 100）")
-    t.add_argument("--mde-rel", type=float, default=0.10, help="规划下一步样本量用的相对提升（正提升不可用时，默认 0.10）")
-    t.add_argument("--power", type=float, default=0.8, help="规划下一步样本量用的检验力（默认 0.8）")
+    t.add_argument(
+        "--alpha", type=float, default=0.05, help="显著性水平（默认 0.05，双侧）"
+    )
+    t.add_argument(
+        "--min-users",
+        type=int,
+        default=100,
+        help="每组最少用户数；不足则强制 HOLD（默认 100）",
+    )
+    t.add_argument(
+        "--mde-rel",
+        type=float,
+        default=0.10,
+        help="规划下一步样本量用的相对提升（正提升不可用时，默认 0.10）",
+    )
+    t.add_argument(
+        "--power",
+        type=float,
+        default=0.8,
+        help="规划下一步样本量用的检验力（默认 0.8）",
+    )
     t.add_argument("--currency", default="$", help="仅用于显示（默认 $）")
     t.add_argument("--json", action="store_true")
     b = sub.add_parser("breakeven", help="涨价后最多能丢多少转化率才不亏")
     b.add_argument("--old-price", type=float, required=True)
     b.add_argument("--new-price", type=float, required=True)
-    b.add_argument("--old-conv", type=float, required=True, help="旧方案转化率（如 0.08=8%）")
+    b.add_argument(
+        "--old-conv", type=float, required=True, help="旧方案转化率（如 0.08=8%）"
+    )
     _add_fee_args(b)
     b.add_argument("--currency", default="$")
     b.add_argument("--json", action="store_true")
@@ -302,7 +450,12 @@ def build_parser():
     s.add_argument("--conv", type=float, required=True, help="基线转化率（如 0.08=8%）")
     s.add_argument("--price", type=float, required=True)
     _add_fee_args(s, old_new=False)
-    s.add_argument("--mde-rel", type=float, default=0.10, help="希望检出的相对 NRPU 提升（默认 0.10=10%）")
+    s.add_argument(
+        "--mde-rel",
+        type=float,
+        default=0.10,
+        help="希望检出的相对 NRPU 提升（默认 0.10=10%）",
+    )
     s.add_argument("--alpha", type=float, default=0.05)
     s.add_argument("--power", type=float, default=0.8)
     s.add_argument("--currency", default="$")
@@ -323,20 +476,62 @@ def main(argv: list[str] | None = None) -> int:
             nf = args.fee if args.new_fee is None else args.new_fee
             oref = args.refund if args.old_refund is None else args.old_refund
             nref = args.refund if args.new_refund is None else args.new_refund
-            old = make_arm(args.old_users, args.old_buyers, args.old_price, of, oref, "old-")
-            new = make_arm(args.new_users, args.new_buyers, args.new_price, nf, nref, "new-")
-            res = test_arms(old, new, args.alpha, args.min_users, args.mde_rel, args.power, args.currency)
-            print(json.dumps(res, ensure_ascii=False, indent=2) if args.json else format_test(res))
+            old = make_arm(
+                args.old_users, args.old_buyers, args.old_price, of, oref, "old-"
+            )
+            new = make_arm(
+                args.new_users, args.new_buyers, args.new_price, nf, nref, "new-"
+            )
+            res = test_arms(
+                old,
+                new,
+                args.alpha,
+                args.min_users,
+                args.mde_rel,
+                args.power,
+                args.currency,
+            )
+            print(
+                json.dumps(res, ensure_ascii=False, indent=2)
+                if args.json
+                else format_test(res)
+            )
         elif args.command == "breakeven":
             of = args.fee if args.old_fee is None else args.old_fee
             nf = args.fee if args.new_fee is None else args.new_fee
             oref = args.refund if args.old_refund is None else args.old_refund
             nref = args.refund if args.new_refund is None else args.new_refund
-            res = breakeven(args.old_price, args.new_price, args.old_conv, of, nf, oref, nref, args.currency)
-            print(json.dumps(res, ensure_ascii=False, indent=2) if args.json else format_breakeven(res))
+            res = breakeven(
+                args.old_price,
+                args.new_price,
+                args.old_conv,
+                of,
+                nf,
+                oref,
+                nref,
+                args.currency,
+            )
+            print(
+                json.dumps(res, ensure_ascii=False, indent=2)
+                if args.json
+                else format_breakeven(res)
+            )
         else:
-            res = sample_plan(args.conv, args.price, args.fee, args.refund, args.mde_rel, args.alpha, args.power, args.currency)
-            print(json.dumps(res, ensure_ascii=False, indent=2) if args.json else format_sample(res))
+            res = sample_plan(
+                args.conv,
+                args.price,
+                args.fee,
+                args.refund,
+                args.mde_rel,
+                args.alpha,
+                args.power,
+                args.currency,
+            )
+            print(
+                json.dumps(res, ensure_ascii=False, indent=2)
+                if args.json
+                else format_sample(res)
+            )
     except InputError as e:
         print(f"pricelift: 输入错误: {e}", file=sys.stderr)
         return 2
